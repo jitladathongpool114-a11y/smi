@@ -1,0 +1,333 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบบันทึกการส่งงาน SMI.</title>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+* { box-sizing:border-box; }
+body {
+  margin:0;
+  font-family:'Kanit',sans-serif;
+  background:#f1f5f9;
+  color:#1e293b;
+}
+header {
+  background:#123b60;
+  color:white;
+  padding:22px;
+  text-align:center;
+}
+header h2 { margin:0; }
+.container {
+  max-width:850px;
+  margin:25px auto;
+  padding:15px;
+}
+.card {
+  background:white;
+  padding:22px;
+  border-radius:14px;
+  margin-bottom:20px;
+  box-shadow:0 3px 12px #0000000c;
+}
+h3 { color:#123b60; margin-top:0; }
+label {
+  display:block;
+  margin:15px 0 6px;
+  font-weight:400;
+}
+input,select {
+  width:100%;
+  padding:12px;
+  border:1px solid #cbd5e1;
+  border-radius:8px;
+  font-family:inherit;
+  font-size:15px;
+}
+button {
+  border:0;
+  border-radius:8px;
+  padding:12px 18px;
+  font-family:inherit;
+  font-size:15px;
+  cursor:pointer;
+}
+.camera-btn {
+  background:#2563eb;
+  color:white;
+  width:100%;
+  margin-top:10px;
+}
+.save-btn {
+  background:#16a34a;
+  color:white;
+  width:100%;
+  margin-top:20px;
+}
+#preview {
+  width:100%;
+  max-height:300px;
+  object-fit:contain;
+  margin-top:12px;
+  display:none;
+  border-radius:10px;
+}
+table {
+  width:100%;
+  border-collapse:collapse;
+  min-width:550px;
+}
+th,td {
+  padding:12px;
+  border-bottom:1px solid #e2e8f0;
+  text-align:left;
+  font-size:13px;
+}
+th {
+  background:#eff6ff;
+  color:#123b60;
+}
+.table-wrap { overflow-x:auto; }
+.status {
+  color:#15803d;
+  font-weight:600;
+}
+.search { margin-bottom:15px; }
+.delete-btn {
+  background:#fee2e2;
+  color:#b91c1c;
+  padding:6px 10px;
+}
+@media(max-width:600px) {
+  .container { margin:10px auto; }
+  .card { padding:16px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>🚚 LOGISTICS DELIVERY</h2>
+  <div>ระบบบันทึกการส่งงาน</div>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>📦 บันทึกข้อมูลการส่งงาน</h3>
+
+<label>เลข TR (Tracking Reference)</label>
+<input id="tr" type="text"
+placeholder="กรอกเลข TR เช่น TR20260001">
+
+<label>📷 รูปภาพหลักฐานการส่งสินค้า</label>
+<input id="photo" type="file"
+accept="image/*" capture="environment">
+
+<img id="preview">
+
+<label>👤 ชื่อพนักงานผู้จัดส่ง</label>
+<select id="driver">
+<option value="">-- เลือกชื่อพนักงาน --</option>
+<option>นายสมชาย ใจดี</option>
+<option>นายวิชัย ขนส่ง</option>
+<option>นายธนากร พนักงานส่งสินค้า</option>
+<option>นายประเสริฐ โลจิสติกส์</option>
+</select>
+
+<button class="save-btn" onclick="saveData()">
+✅ ยืนยันและบันทึกการส่งงาน
+</button>
+</div>
+
+<div class="card">
+<h3>📋 ประวัติการส่งงาน</h3>
+
+<input class="search" id="search"
+placeholder="🔍 ค้นหาเลข TR หรือชื่อพนักงาน..."
+oninput="showData()">
+
+<div class="table-wrap">
+<table>
+<thead>
+<tr>
+<th>เลข TR</th>
+<th>ชื่อผู้ส่ง</th>
+<th>วันที่และเวลา</th>
+<th>รูปภาพ</th>
+<th>สถานะ</th>
+<th>จัดการ</th>
+</tr>
+</thead>
+<tbody id="history"></tbody>
+</table>
+</div>
+</div>
+
+</div>
+
+<script>
+let records = JSON.parse(
+  localStorage.getItem("deliveryRecords") || "[]"
+);
+
+let imageData = "";
+
+document.getElementById("photo").addEventListener("change",function(e){
+  const file = e.target.files[0];
+  if(!file) return;
+
+  if(file.size > 5 * 1024 * 1024){
+    alert("กรุณาเลือกรูปภาพขนาดไม่เกิน 5 MB");
+    this.value = "";
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = function(event){
+    imageData = event.target.result;
+    document.getElementById("preview").src = imageData;
+    document.getElementById("preview").style.display = "block";
+  };
+
+  reader.readAsDataURL(file);
+});
+
+function saveData(){
+
+  const tr = document.getElementById("tr").value.trim();
+  const driver = document.getElementById("driver").value;
+
+  if(!tr){
+    alert("กรุณากรอกเลข TR");
+    return;
+  }
+
+  if(!driver){
+    alert("กรุณาเลือกชื่อพนักงาน");
+    return;
+  }
+
+  if(!imageData){
+    alert("กรุณาถ่ายรูปหลักฐานการส่งงาน");
+    return;
+  }
+
+  if(records.some(r => r.tr.toLowerCase() === tr.toLowerCase())){
+    alert("เลข TR นี้มีในระบบแล้ว");
+    return;
+  }
+
+  const record = {
+    id: Date.now(),
+    tr: tr,
+    driver: driver,
+    photo: imageData,
+    date: new Date().toLocaleString("th-TH"),
+    status: "ส่งงานสำเร็จ"
+  };
+
+  records.unshift(record);
+
+  localStorage.setItem(
+    "deliveryRecords",
+    JSON.stringify(records)
+  );
+
+  alert("บันทึกการส่งงานสำเร็จ!");
+
+  document.getElementById("tr").value = "";
+  document.getElementById("driver").value = "";
+  document.getElementById("photo").value = "";
+  document.getElementById("preview").style.display = "none";
+
+  imageData = "";
+  showData();
+}
+
+function showData(){
+
+  const keyword = document.getElementById("search")
+    .value.toLowerCase();
+
+  const history = document.getElementById("history");
+
+  history.innerHTML = "";
+
+  const filtered = records.filter(r =>
+    r.tr.toLowerCase().includes(keyword) ||
+    r.driver.toLowerCase().includes(keyword)
+  );
+
+  filtered.forEach((r)=>{
+
+    const row = document.createElement("tr");
+
+    function cell(value){
+      const td = document.createElement("td");
+      td.textContent = value;
+      return td;
+    }
+
+    row.appendChild(cell(r.tr));
+    row.appendChild(cell(r.driver));
+    row.appendChild(cell(r.date));
+
+    const photoCell = document.createElement("td");
+    const img = document.createElement("img");
+    img.src = r.photo;
+    img.style.width = "65px";
+    img.style.height = "55px";
+    img.style.objectFit = "cover";
+    img.style.borderRadius = "6px";
+    photoCell.appendChild(img);
+    row.appendChild(photoCell);
+
+    const status = cell(r.status);
+    status.className = "status";
+    row.appendChild(status);
+
+    const action = document.createElement("td");
+    const btn = document.createElement("button");
+    btn.textContent = "ลบ";
+    btn.className = "delete-btn";
+
+    btn.onclick = function(){
+      if(confirm("ต้องการลบข้อมูลรายการนี้หรือไม่?")){
+        records = records.filter(x => x.id !== r.id);
+        localStorage.setItem(
+          "deliveryRecords",
+          JSON.stringify(records)
+        );
+        showData();
+      }
+    };
+
+    action.appendChild(btn);
+    row.appendChild(action);
+
+    history.appendChild(row);
+  });
+
+  if(filtered.length === 0){
+    const row = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 6;
+    td.textContent = "ไม่พบข้อมูลการส่งงาน";
+    td.style.textAlign = "center";
+    row.appendChild(td);
+    history.appendChild(row);
+  }
+}
+
+showData();
+</script>
+
+</body>
+</html>
